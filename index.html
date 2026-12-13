@@ -89,6 +89,72 @@
             color: var(--accent-color);
         }
 
+        /* Card do contador de acessos */
+        .access-counter-card {
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.35), rgba(106, 90, 205, 0.28));
+            border-radius: var(--border-radius);
+            padding: 18px 24px;
+            margin-bottom: 25px;
+            min-height: 112px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            text-align: center;
+        }
+
+        .access-counter-icon {
+            font-size: 34px;
+            line-height: 1;
+            filter: drop-shadow(0 0 8px rgba(255, 140, 0, 0.45));
+        }
+
+        .access-counter-content {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+        }
+
+        .access-counter-title {
+            color: rgba(255, 255, 255, 0.85);
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+        }
+
+        .access-counter-value {
+            color: var(--accent-color);
+            font-size: 34px;
+            font-weight: 700;
+            line-height: 1.1;
+            font-family: 'Ubuntu', monospace;
+        }
+
+        .access-counter-status {
+            color: rgba(255, 255, 255, 0.55);
+            font-size: 11px;
+        }
+
+        @media (max-width: 520px) {
+            .access-counter-card {
+                padding: 16px;
+            }
+
+            .access-counter-content {
+                align-items: center;
+            }
+
+            .access-counter-icon {
+                font-size: 28px;
+            }
+        }
+
         /* Donut Chart Styles - Modern Double Bar (Vecteezy Style) */
         .donut-chart-container {
             position: relative;
@@ -1105,6 +1171,15 @@
             <h1>Conversor | Cadastro - Empresas</h1>
         </div>
 
+        <div class="access-counter-card" id="accessCounterCard" aria-live="polite">
+            <div class="access-counter-icon" aria-hidden="true">👥</div>
+            <div class="access-counter-content">
+                <div class="access-counter-title">Total de pessoas que já acessaram esta página</div>
+                <div class="access-counter-value" id="accessCounterValue">—</div>
+                <div class="access-counter-status" id="accessCounterStatus">Carregando contador...</div>
+            </div>
+        </div>
+
         <div class="summary-container">
             <div class="summary-card">
                 <div class="summary-card-title">Total de Empresas Importadas</div>
@@ -1530,6 +1605,65 @@
     </div>
 
     <script>
+        // Contador de acessos da página publicado no GitHub Pages.
+        (function carregarContadorDeAcessos() {
+            const contadorEndpoint = 'https://trhubcounter.ivan-alves-ramalho.workers.dev/';
+            const valorElemento = document.getElementById('accessCounterValue');
+            const statusElemento = document.getElementById('accessCounterStatus');
+
+            function localizarTotal(resposta) {
+                if (typeof resposta === 'number' && Number.isFinite(resposta)) return resposta;
+                if (typeof resposta === 'string') {
+                    const numero = resposta.match(/\d[\d.,]*/);
+                    if (numero) return Number(numero[0].replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(',', '.'));
+                    return null;
+                }
+                if (resposta && typeof resposta === 'object') {
+                    const chavesPreferidas = ['count', 'total', 'totalVisits', 'total_visits', 'visits', 'views', 'accesses', 'acessos'];
+                    for (const chave of chavesPreferidas) {
+                        if (Object.prototype.hasOwnProperty.call(resposta, chave)) {
+                            const total = localizarTotal(resposta[chave]);
+                            if (total !== null) return total;
+                        }
+                    }
+                    for (const valor of Object.values(resposta)) {
+                        const total = localizarTotal(valor);
+                        if (total !== null) return total;
+                    }
+                }
+                return null;
+            }
+
+            fetch(contadorEndpoint, {
+                method: 'GET',
+                headers: { 'Accept': 'application/json, text/plain, */*' },
+                cache: 'no-store'
+            })
+                .then(async resposta => {
+                    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+                    const texto = await resposta.text();
+                    let dados;
+                    try {
+                        dados = JSON.parse(texto);
+                    } catch (_) {
+                        dados = texto;
+                    }
+
+                    const total = localizarTotal(dados);
+                    if (total === null) throw new Error('Resposta sem total');
+
+                    valorElemento.textContent = new Intl.NumberFormat('pt-BR').format(total);
+                    statusElemento.textContent = 'Contador atualizado agora';
+                })
+                .catch(erro => {
+                    console.warn('Não foi possível carregar o contador de acessos:', erro);
+                    valorElemento.textContent = '—';
+                    statusElemento.textContent = erro.message.includes('HTTP 500')
+                        ? 'Worker do contador com erro interno (HTTP 500)'
+                        : 'Contador indisponível no momento';
+                });
+        })();
+
         // Sobrescrever o alert nativo com o visual moderno
         (function() {
             const style = document.createElement('style');
